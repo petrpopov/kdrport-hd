@@ -1,16 +1,8 @@
 # kdrport-hd
 
-HD-ресурсы для [KDRPort](https://github.com/petrpopov/kdr): апскейл картинок интерфейса (TGA) и роликов (MKV, AV1 + FLAC) для трёх игр. Сами файлы лежат в GitHub Releases, в git только скрипты, `packs.json` и этот README.
+HD-ресурсы для [KDRPort](https://github.com/petrpopov/kdr): апскейл картинок интерфейса и роликов. Сами файлы лежат в GitHub Releases, в git только скрипты, `packs.json` и этот README.
 
 ## Паки
-
-По одному архиву на игру:
-
-| Код | Игра | Подкаталог |
-|---|---|---|
-| `kdr` | «Код Доступа: Рай. Ремастер» (версии 2.04 и новее) | `kdrport_hd/kdr` |
-| `pc18` | «Код Доступа: Рай» 1.8 (до ремастера) | `kdrport_hd/pc18` |
-| `vz` | Власть Закона / Полицейские истории | `kdrport_hd/vz` |
 
 Текущий релиз: тег `hd-2026.11`.
 
@@ -21,44 +13,6 @@ HD-ресурсы для [KDRPort](https://github.com/petrpopov/kdr): апске
 | pc18 | kdrport-hd-pc18-2026.11.tar.zst | 694 МиБ | 1052 | `ae62602028efa3cb…` |
 | vz | kdrport-hd-vz-2026.11.tar.zst | 610 МиБ | 970 | `8adcbe2d9782f91e…` |
 <!-- packs:end -->
-
-`packs.json` описывает релиз для автоматической докачки: `version`, список `packs` (`game`, `file`, `url`, `sha256`, `size`, `files`). Если архив пришлось разрезать (лимит GitHub 2 ГиБ на файл), у пака вместо `url` есть массив `parts` (`file`, `url`, `sha256`, `size`), `sha256` верхнего уровня считается по конкатенации частей, склейка: `cat kdrport-hd-<game>-<ver>.tar.zst-part* | tar --zstd -x`.
-
-## Устройство пака
-
-Архив `kdrport-hd-<game>-<ver>.tar.zst` содержит корень `<game>/`:
-
-```
-<game>/
-  hd_manifest.txt     опись: "<crc32 оригинала в hex>\t<логическое имя>" на строку
-  pictures/ ...       TGA в 4x от оригинала
-  video/ ...          MKV вместо роликов
-  binks[-kdr]/ ...    петли и заставки (bink1.mkv и т.п.)
-  polmis/ ...         (только vz) миссии
-  fonts/ ...          HD-атласы шрифтов, если есть
-```
-
-Установка: распаковать в каталог игры так, чтобы получилось `<игра>/kdrport_hd/<game>/...`:
-
-```sh
-mkdir -p "<игра>/kdrport_hd"
-zstd -dc kdrport-hd-kdr-2026.11.tar.zst | tar -x -C "<игра>/kdrport_hd"
-```
-
-## Как движок подхватывает
-
-Движок (`crates/kdgame/src/data/vfs.rs`, `hd_layers`) для каждого корня (`<папка kdrport_update>/../kdrport_hd`, затем `<база игры>/kdrport_hd`) просматривает подкаталоги `common` и подкаталог игры (`kdr`, `vz`, `pc18`; для `GameKind::update_subdirs`). Все файлы индексируются по логическим именам; нет HD-файла, используется оригинал. В каждом каталоге читается `hd_manifest.txt`: по строкам `crc32\tимя`, crc32 оригинала нужен, чтобы HD не подставился на изменённый (модом) файл. Поздний слой перекрывает ранний. Ролики: `kdrport_hd/<game>/<путь без расширения>.mkv`.
-
-## Сборка
-
-Исходные файлы лежат на внешнем диске (`/Volumes/T7/Games/.../kdrport_hd/<game>`; пути переопределяются переменными `SRC_kdr`, `SRC_pc18`, `SRC_vz`).
-
-```sh
-tools/pack.sh 2026.11          # dist/kdrport-hd-<game>-2026.11.tar.zst (tar + zstd -19 -T0, SHA256SUMS)
-tools/manifest.py 2026.11      # packs.json и таблица выше
-git add -A && git commit
-gh release create hd-2026.11 --title "HD pack 2026.11" dist/*.tar.zst
-```
 
 ## Лицензия и права
 
