@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # Сборка HD-паков: dist/kdrport-hd-<game>-<ver>.tar.zst (+ dist/SHA256SUMS).
 # Использование: tools/pack.sh [версия] [game ...]   (по умолчанию 2026.11 и все игры)
+#   tools/pack.sh 2027.01 vz         — только пак vz (новый выпуск одной игры)
+#   tools/pack.sh 2027.01            — все игры
 # Внутри архива корень "<game>/...": распаковка в <игра>/kdrport_hd/ даёт <игра>/kdrport_hd/<game>/...
 # Архив больше лимита GitHub (2 ГиБ) режется на <имя>-part1, -part2 ... (склейка: cat part* | tar --zstd -x).
 set -euo pipefail
 
+case "${1:-}" in -h|--help) sed -n '2,7p' "$0"; exit 0 ;; esac
 VER="${1:-2026.11}"; shift || true
 GAMES=("$@"); [ ${#GAMES[@]} -gt 0 ] || GAMES=(kdr pc18 vz)
+for g in "${GAMES[@]}"; do
+  case "$g" in kdr|pc18|vz) ;; *) echo "неизвестная игра: $g (kdr, pc18, vz)" >&2; exit 1 ;; esac
+done
 LIMIT=$((1900 * 1024 * 1024))
 
 # Родительские каталоги kdrport_hd на внешнем диске; можно переопределить переменной SRC_<game>.
@@ -41,5 +47,6 @@ for g in "${GAMES[@]}"; do
   fi
 done
 
+# SHA256SUMS — все архивы этой версии в dist/ (при выпуске одной игры — только её).
 ( cd "$ROOT/dist" && sha kdrport-hd-*-"$VER".tar.zst* > SHA256SUMS )
 ls -la "$ROOT/dist"

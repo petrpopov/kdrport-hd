@@ -3,6 +3,7 @@
   "packs": [
     {
       "game": "kdr",
+      "version": "2026.11",
       "file": "kdrport-hd-kdr-2026.11.tar.zst",
       "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-kdr-2026.11.tar.zst",
       "sha256": "32e0109a1b1d26e75a5566a25cd05ebf99571f875e2fdee85878588358e1e4a1",
@@ -11,6 +12,7 @@
     },
     {
       "game": "pc18",
+      "version": "2026.11",
       "file": "kdrport-hd-pc18-2026.11.tar.zst",
       "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-pc18-2026.11.tar.zst",
       "sha256": "ae62602028efa3cbf318724e7f88e487e1e37b76c983687dfff45a6dadcc323a",
@@ -19,6 +21,7 @@
     },
     {
       "game": "vz",
+      "version": "2026.11",
       "file": "kdrport-hd-vz-2026.11.tar.zst",
       "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-vz-2026.11.tar.zst",
       "sha256": "8adcbe2d9782f91e8e2a9d76763685ca3cbe3ce7cbd9af2b5d6332747c1a0dad",
