@@ -1,32 +1,92 @@
 {
-  "version": "2026.11",
+  "version": "2026.11.1",
   "packs": [
     {
       "game": "kdr",
-      "version": "2026.11",
-      "file": "kdrport-hd-kdr-2026.11.tar.zst",
-      "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-kdr-2026.11.tar.zst",
-      "sha256": "32e0109a1b1d26e75a5566a25cd05ebf99571f875e2fdee85878588358e1e4a1",
-      "size": 1056817158,
-      "files": 1649
+      "version": "2026.11.1",
+      "file": "kdr-2026.11.1",
+      "files": 1479,
+      "resources": 1648,
+      "layers": [
+        {
+          "file": "kdrport-hd-kdr-2026.11.1.tar.zst",
+          "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-kdr-2026.11.1.tar.zst",
+          "sha256": "e5bd32a67586691e1fc85e9f41f231169df5d256a23128eb8da5e5d006e897f5",
+          "size": 373127663
+        },
+        {
+          "file": "kdrport-hd-kdr-pc18-2026.11.1.tar.zst",
+          "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-kdr-pc18-2026.11.1.tar.zst",
+          "sha256": "9e71edf1b4753807a3761a4ec4e2d296e0e264e7c838d261eb2e2b7c2608df17",
+          "size": 485255612
+        },
+        {
+          "file": "kdrport-hd-kdr-pc18-vz-2026.11.1.tar.zst",
+          "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-kdr-pc18-vz-2026.11.1.tar.zst",
+          "sha256": "3176b1c14c0664730bfef5f34f48cb50f1141eb64a23211d8ebcca1dadfb53cc",
+          "size": 1649230
+        },
+        {
+          "file": "kdrport-hd-kdr-vz-2026.11.1.tar.zst",
+          "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-kdr-vz-2026.11.1.tar.zst",
+          "sha256": "56a7faa34546a7d226908ec2d7dd0dd19897f8e784f44314c375ff72b78e2893",
+          "size": 170670896
+        }
+      ]
     },
     {
       "game": "pc18",
-      "version": "2026.11",
-      "file": "kdrport-hd-pc18-2026.11.tar.zst",
-      "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-pc18-2026.11.tar.zst",
-      "sha256": "ae62602028efa3cbf318724e7f88e487e1e37b76c983687dfff45a6dadcc323a",
-      "size": 727717414,
-      "files": 1052
+      "version": "2026.11.1",
+      "file": "pc18-2026.11.1",
+      "files": 1005,
+      "resources": 1051,
+      "layers": [
+        {
+          "file": "kdrport-hd-kdr-pc18-2026.11.1.tar.zst",
+          "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-kdr-pc18-2026.11.1.tar.zst",
+          "sha256": "9e71edf1b4753807a3761a4ec4e2d296e0e264e7c838d261eb2e2b7c2608df17",
+          "size": 485255612
+        },
+        {
+          "file": "kdrport-hd-kdr-pc18-vz-2026.11.1.tar.zst",
+          "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-kdr-pc18-vz-2026.11.1.tar.zst",
+          "sha256": "3176b1c14c0664730bfef5f34f48cb50f1141eb64a23211d8ebcca1dadfb53cc",
+          "size": 1649230
+        },
+        {
+          "file": "kdrport-hd-pc18-2026.11.1.tar.zst",
+          "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-pc18-2026.11.1.tar.zst",
+          "sha256": "69653be40af6f7680741151fae41bb5ba78d21de5bf53e7961110ce56501dc9a",
+          "size": 243183496
+        }
+      ]
     },
     {
       "game": "vz",
-      "version": "2026.11",
-      "file": "kdrport-hd-vz-2026.11.tar.zst",
-      "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-vz-2026.11.tar.zst",
-      "sha256": "8adcbe2d9782f91e8e2a9d76763685ca3cbe3ce7cbd9af2b5d6332747c1a0dad",
-      "size": 639150194,
-      "files": 970
+      "version": "2026.11.1",
+      "file": "vz-2026.11.1",
+      "files": 811,
+      "resources": 969,
+      "layers": [
+        {
+          "file": "kdrport-hd-kdr-pc18-vz-2026.11.1.tar.zst",
+          "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-kdr-pc18-vz-2026.11.1.tar.zst",
+          "sha256": "3176b1c14c0664730bfef5f34f48cb50f1141eb64a23211d8ebcca1dadfb53cc",
+          "size": 1649230
+        },
+        {
+          "file": "kdrport-hd-kdr-vz-2026.11.1.tar.zst",
+          "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-kdr-vz-2026.11.1.tar.zst",
+          "sha256": "56a7faa34546a7d226908ec2d7dd0dd19897f8e784f44314c375ff72b78e2893",
+          "size": 170670896
+        },
+        {
+          "file": "kdrport-hd-vz-2026.11.1.tar.zst",
+          "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-vz-2026.11.1.tar.zst",
+          "sha256": "a5f6cec73e1bcb138a50eb427c8bc0a0468f9fa410af21fdeebc849b0898b864",
+          "size": 457819692
+        }
+      ]
     }
   ]
 }

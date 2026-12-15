@@ -1,67 +1,49 @@
 # kdrport-hd
 
-HD-ресурсы для [KDRPort](https://github.com/petrpopov/kdr): апскейл картинок интерфейса и роликов. Сами файлы лежат в GitHub Releases, в git только скрипты, `packs.json` и этот README.
+HD-ресурсы для [KDRPort](https://github.com/petrpopov/kdr): интерфейс ×4 и ролики.
+Установите **обновлённые игру и Options вместе** из [релиза v0.2.0](https://github.com/petrpopov/kdr/releases/tag/v0.2.0).
+В Options выберите игру и скачайте HD-ресурсы. Уже установленные паки прежнего формата работают без переустановки.
 
-## Паки
+## Формат 2026.11.1
 
-У каждого пака своя версия и свой релиз: новый пак одной игры выходит в новом релизе (например `hd-2027.01`), остальные записи в `packs.json` продолжают ссылаться на прежний. KDRPort Options сравнивает установленную версию с версией пака своей игры и предлагает обновление только тому паку, у которого она выросла.
+В [релизе](https://github.com/petrpopov/kdrport-hd/releases/tag/hd-2026.11) каждый результат хранится один раз.
+Слой с несколькими играми в имени нужен всем перечисленным играм. Это самостоятельные tar.zst, не части для склейки.
 
-<!-- packs:begin -->
-| Игра | Версия | Релиз | Файл | Размер | Файлов | sha256 |
-|---|---|---|---|---|---|---|
-| kdr | 2026.11 | `hd-2026.11` | kdrport-hd-kdr-2026.11.tar.zst | 1008 МиБ | 1649 | `32e0109a1b1d26e7…` |
-| pc18 | 2026.11 | `hd-2026.11` | kdrport-hd-pc18-2026.11.tar.zst | 694 МиБ | 1052 | `ae62602028efa3cb…` |
-| vz | 2026.11 | `hd-2026.11` | kdrport-hd-vz-2026.11.tar.zst | 610 МиБ | 970 | `8adcbe2d9782f91e…` |
-<!-- packs:end -->
+| Игра | Ресурсов | Слои (без префикса и версии) |
+|---|---:|---|
+| Ремастер | 1648 | kdr, kdr-pc18, kdr-vz, kdr-pc18-vz |
+| КДР 1.8 | 1051 | pc18, kdr-pc18, kdr-pc18-vz |
+| Власть Закона | 969 | vz, kdr-vz, kdr-pc18-vz |
 
-## packs.json
+Для ручной установки проверьте SHA256SUMS и распакуйте **все слои своей строки в один пустой каталог**
+`kdrport_hd/<игра>/` внутри установки, где игра — kdr, pc18 или vz. Не смешивайте старые и новые файлы.
+Содержимое: `objects/<sha256>.tga`, `objects/<sha256>.mkv` и одна опись `hd_manifest.txt`.
+Опись индивидуального слоя начинается с `# <игра>`, далее строки из [manifests](manifests):
+CRC32 оригинала, логический путь TGA или BIK и SHA-256 HD-объекта, разделённые табуляцией.
+Переименованные копии ссылаются на один объект, но проверяются по собственным CRC.
 
-```json
-{
-  "version": "2027.01",
-  "packs": [
-    {"game": "kdr", "version": "2026.11", "file": "kdrport-hd-kdr-2026.11.tar.zst",
-     "url": "https://github.com/petrpopov/kdrport-hd/releases/download/hd-2026.11/kdrport-hd-kdr-2026.11.tar.zst",
-     "sha256": "…", "size": 1056817158, "files": 1649}
-  ]
-}
-```
+В [packs.json](packs.json) у каждой игры список независимых архивов `layers` с адресом, размером и SHA-256.
+`resources` — количество логических имён, `files` — физических файлов с описью.
+Общие архивы скачиваются только для игр, которым они нужны. Установки независимы, при удалении одной другая не ломается.
 
-- `packs[].version` — версия пака, тег релиза виден в `url` (у разбитого архива — в `parts[].url`).
-- Верхнее `version` — самая свежая из версий паков. Его читают Options до появления версий у паков (у них одна версия на все игры); новые Options берут его только для пака без своего поля.
-- Архив больше 2 ГиБ режется на части: вместо `url` у пака список `parts` (`file`, `url`, `sha256`, `size`), `sha256` пака — сумма склейки.
+## Сборка
 
-Файл правит `tools/manifest.py`, руками его не трогают. Options читают `packs.json` из ветки `main`, поэтому коммит в `main` и есть публикация.
-
-## Выпуск
-
-Архивы собираются из папок `kdrport_hd` на внешнем диске (пути в `tools/pack.sh`, переопределяются `SRC_<game>`), складываются в `dist/` (не в git).
-
-### Новый пак одной игры
+Нужны Python 3.10+ и zstd. Переменные указывают на каталоги **над** kdr, pc18 и vz.
+Поддерживаются исходные деревья апскейлера и установленные объектные паки.
 
 ```sh
-VER=2027.01
-tools/pack.sh $VER vz                                  # dist/kdrport-hd-vz-2027.01.tar.zst
-gh release create hd-$VER --title "HD $VER (vz)" --notes "Пак vz $VER" \
-  dist/kdrport-hd-vz-$VER.tar.zst*                     # части, если архив разрезан
-tools/manifest.py --update vz --tag hd-$VER            # остальные записи не меняются
-git add packs.json README.md && git commit -m "packs.json: vz $VER" && git push origin main
+export SRC_kdr="$KDR_REMASTER_DIR/kdrport_hd"
+export SRC_pc18="$KDR_PC18_DIR/kdrport_hd"
+export SRC_vz="$KDR_STOCK_DIR/kdrport_hd"
+python3 -m unittest discover -s tools
+tools/pack.sh 2027.01                     # или: tools/pack.sh 2027.01 --tag hd-2027.01
+(cd dist && shasum -a 256 -c SHA256SUMS)
 ```
 
-Если релиз с этим тегом уже есть (вышло несколько паков подряд), вместо `gh release create` — `gh release upload hd-$VER dist/kdrport-hd-vz-$VER.tar.zst*`. Файлы можно передать `manifest.py` явно: `tools/manifest.py --update vz --tag hd-$VER dist/kdrport-hd-vz-$VER.tar.zst`.
-
-### Все игры
-
-```sh
-VER=2027.01
-tools/pack.sh $VER                                     # kdr, pc18, vz
-gh release create hd-$VER --title "HD $VER" --notes "Паки kdr, pc18, vz $VER" \
-  dist/kdrport-hd-*-$VER.tar.zst* dist/SHA256SUMS
-tools/manifest.py $VER                                 # или --version $VER --tag hd-$VER
-git add packs.json README.md && git commit -m "packs.json: все паки $VER" && git push origin main
-```
-
-Порядок важен: сначала файлы в релизе, потом `packs.json` в `main`, иначе Options увидят ссылку, по которой ещё ничего нет. Старый релиз не удаляется, пока на него ссылается хоть один пак.
+Сборка всех игр совместная: изменение одной картинки может изменить состав общих слоёв.
+Публикуйте только архивы из свежего SHA256SUMS и сам файл сумм. Загрузите их в тег из URL **до**
+публикации `packs.json` и `manifests/*.tsv` в main. Старый клиент Options не распознаёт layers.
+Файлы релиза и игровые данные в git не добавлять.
 
 ## Лицензия и права
 

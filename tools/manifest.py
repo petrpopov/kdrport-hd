@@ -1,176 +1,129 @@
 #!/usr/bin/env python3
-"""Генерирует packs.json по dist/ и обновляет таблицу в README.md.
+"""Build standalone zstd layers, per-game object maps and the download catalog."""
+import argparse
+from collections import defaultdict
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tarfile
+import tempfile
 
-Версия своя у каждого пака (packs[].version), тег релиза виден в url. Верхнее "version" —
-самая свежая из версий паков (его читают старые kdrport-options, у которых версия одна на все).
-
-Все паки одной версии (выпуск для всех игр):
-    tools/manifest.py [версия] [тег]          по умолчанию 2026.11 и hd-<версия>
-    tools/manifest.py --version 2027.01 --tag hd-2027.01
-Игры, архивов которых нет в dist/, остаются в packs.json как были (с предупреждением).
-
-Один пак (остальные записи не трогаются):
-    tools/manifest.py --update vz --tag hd-2027.01 [файл ...]
-Файл — архив или его части (dist/kdrport-hd-vz-2027.01.tar.zst или ...-part1, -part2);
-без файлов берутся из dist/ по версии. Версия — --version, иначе из имени файла, иначе из тега.
-
-Число файлов берётся из tar-архива (части склеиваются на лету).
-"""
-import argparse, glob, hashlib, json, os, re, subprocess, sys
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DIST = os.path.join(ROOT, "dist")
-MANIFEST = os.path.join(ROOT, "packs.json")
-REPO = "https://github.com/petrpopov/kdrport-hd/releases/download"
-GAMES = ("kdr", "pc18", "vz")
-NAME_RE = re.compile(r"^kdrport-hd-(?P<game>[a-z0-9]+)-(?P<ver>.+?)\.tar\.zst(-part\d+)?$")
+ROOT = Path(__file__).resolve().parents[1]
+GAMES = ('kdr', 'pc18', 'vz')
+REPO = 'https://github.com/petrpopov/kdrport-hd/releases/download'
 
 
-def sha256(paths):
+def digest(path):
     h = hashlib.sha256()
-    for p in paths:
-        with open(p, "rb") as f:
-            for chunk in iter(lambda: f.read(1 << 20), b""):
-                h.update(chunk)
+    with path.open('rb') as src:
+        for chunk in iter(lambda: src.read(1024 * 1024), b''):
+            h.update(chunk)
     return h.hexdigest()
 
 
-def count_files(paths):
-    cat = subprocess.Popen(["cat", *paths], stdout=subprocess.PIPE)
-    tar = subprocess.run(["tar", "--zstd", "-tf", "-"], stdin=cat.stdout, capture_output=True, text=True, check=True)
-    return sum(1 for l in tar.stdout.splitlines() if l and not l.endswith("/"))
+def collect(roots):
+    objects, maps = {}, {}
+    owners = defaultdict(set)
+    for game, root in roots.items():
+        rows = {}
+        for line in (root / 'hd_manifest.txt').read_text().splitlines():
+            if line == f'# {game}':
+                continue
+            crc, logical, *ref = line.split('\t')
+            if (not re.fullmatch('[a-fA-F0-9]{8}', crc) or logical in rows
+                    or any(p in ('', '.', '..') for p in logical.split('/'))
+                    or '\\' in logical or ':' in logical or logical != logical.lower()
+                    or not logical.endswith(('.bik', '.tga'))):
+                raise ValueError(f'{game}: {line}')
+            hd = Path(logical)
+            if hd.suffix == '.bik':
+                hd = hd.with_suffix('.mkv')
+            if ref:
+                if len(ref) != 1 or not re.fullmatch('[0-9a-f]{64}', ref[0]):
+                    raise ValueError(line)
+                hd = Path('objects') / (ref[0] + hd.suffix)
+            path = root / hd
+            sha = digest(path)
+            if ref and sha != ref[0]:
+                raise ValueError(f'Corrupt object: {path}')
+            key = sha + hd.suffix
+            objects.setdefault(key, path)
+            owners[key].add(game)
+            rows[logical] = f'{crc}\t{logical}\t{sha}\n'
+        if not rows:
+            raise ValueError(f'Empty manifest: {root}')
+        maps[game] = ''.join(rows[k] for k in sorted(rows)).encode()
+    layers = defaultdict(dict)
+    for key, path in sorted(objects.items()):
+        group = tuple(g for g in roots if g in owners[key])
+        layers[group]['objects/' + key] = path
+    for game, data in maps.items():
+        layers[(game,)]['hd_manifest.txt'] = f'# {game}\n'.encode() + data
+    return layers, maps
 
 
-def version_key(ver):
-    """Сравнение версий как в kdrport-options: по частям через точку, числа как числа."""
-    return [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in ver.strip().split(".")]
+def compress(path, files):
+    with path.open('wb') as out, subprocess.Popen(
+            ['zstd', '-q', '-19', '-T0', '-c'], stdin=subprocess.PIPE, stdout=out) as proc:
+        with proc.stdin, tarfile.open(fileobj=proc.stdin, mode='w|') as tar:
+            for name, src in files.items():
+                entry = tarfile.TarInfo(name)
+                entry.size = len(src) if isinstance(src, bytes) else src.stat().st_size
+                with io.BytesIO(src) if isinstance(src, bytes) else src.open('rb') as data:
+                    tar.addfile(entry, data)
+        if proc.wait():
+            raise RuntimeError(f'zstd: {path}')
+    if path.stat().st_size >= 2**31:
+        raise ValueError(f'Layer exceeds GitHub limit: {path}')
 
 
-def part_number(path):
-    m = re.search(r"-part(\d+)$", path)
-    return int(m.group(1)) if m else 0
-
-
-def dist_files(game, ver):
-    name = f"kdrport-hd-{game}-{ver}.tar.zst"
-    single = os.path.join(DIST, name)
-    if os.path.exists(single):
-        return [single]
-    return sorted(glob.glob(os.path.join(DIST, name + "-part*")), key=part_number)
-
-
-def make_entry(game, ver, tag, files):
-    base = f"{REPO}/{tag}"
-    name = f"kdrport-hd-{game}-{ver}.tar.zst"
-    entry = {
-        "game": game,
-        "version": ver,
-        "file": os.path.basename(files[0]) if len(files) == 1 else name,
-        "url": f"{base}/{os.path.basename(files[0])}",
-        "sha256": sha256(files),
-        "size": sum(os.path.getsize(p) for p in files),
-        "files": count_files(files),
-    }
-    if len(files) > 1:
-        entry["parts"] = [
-            {"file": os.path.basename(p), "url": f"{base}/{os.path.basename(p)}",
-             "sha256": sha256([p]), "size": os.path.getsize(p)} for p in files]
-        del entry["url"]
-    return entry
-
-
-def load_packs():
-    if not os.path.exists(MANIFEST):
-        return {}
-    with open(MANIFEST, encoding="utf-8") as f:
-        data = json.load(f)
-    top = data.get("version", "")
-    packs = {}
-    for p in data.get("packs", []):
-        if not p.get("version"):  # старый манифест: версия пака — верхняя
-            p = {"game": p["game"], "version": top, **{k: v for k, v in p.items() if k != "game"}}
-        packs[p["game"]] = p
-    return packs
-
-
-def ordered(packs):
-    known = [packs[g] for g in GAMES if g in packs]
-    return known + [p for g, p in sorted(packs.items()) if g not in GAMES]
-
-
-def tag_of(pack):
-    url = pack.get("url") or (pack.get("parts") or [{}])[0].get("url", "")
-    m = re.search(r"/releases/download/([^/]+)/", url)
-    return m.group(1) if m else "?"
-
-
-def write(packs):
-    packs = ordered(packs)
-    if not packs:
-        sys.exit("нет ни одного пака")
-    top = max((p["version"] for p in packs), key=version_key)
-    with open(MANIFEST, "w", encoding="utf-8") as f:
-        json.dump({"version": top, "packs": packs}, f, indent=2, ensure_ascii=False)
-        f.write("\n")
-
-    rows = ["| Игра | Версия | Релиз | Файл | Размер | Файлов | sha256 |", "|---|---|---|---|---|---|---|"]
-    for p in packs:
-        rows.append(f"| {p['game']} | {p['version']} | `{tag_of(p)}` | {p['file']} | "
-                    f"{p['size'] / 2**20:.0f} МиБ | {p['files']} | `{p['sha256'][:16]}…` |")
-    table = "\n".join(rows)
-    readme = os.path.join(ROOT, "README.md")
-    with open(readme, encoding="utf-8") as f:
-        text = f.read()
-    text = re.sub(r"(<!-- packs:begin -->\n).*?(\n<!-- packs:end -->)",
-                  lambda m: m.group(1) + table + m.group(2), text, flags=re.S)
-    with open(readme, "w", encoding="utf-8") as f:
-        f.write(text)
-    print(f"packs.json: version {top}")
-    print(table)
+def build(roots, version, tag, dist):
+    layers, maps = collect(roots)
+    catalog = []
+    sums = []
+    for group, files in sorted(layers.items()):
+        name = '-'.join(group)
+        path = dist / f'kdrport-hd-{name}-{version}.tar.zst'
+        compress(path, files)
+        sha = digest(path)
+        print(path.name, len(files), path.stat().st_size, flush=True)
+        sums.append(f'{sha}  {path.name}\n')
+        catalog.append((group, len(files), dict(file=path.name, url=f'{REPO}/{tag}/{path.name}',
+                                              sha256=sha, size=path.stat().st_size)))
+    packs = []
+    for game, data in maps.items():
+        parts = [(count, part) for group, count, part in catalog if game in group]
+        packs.append(dict(game=game, version=version, file=f'{game}-{version}',
+                          files=sum(n for n, _ in parts), resources=data.count(b'\n'),
+                          layers=[part for _, part in parts]))
+    (dist / 'SHA256SUMS').write_text(''.join(sums))
+    return dict(version=version, packs=packs), maps
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("args", nargs="*", help="без --update: [версия] [тег]; с --update: файлы пака")
-    ap.add_argument("--update", metavar="GAME", help="обновить только пак этой игры")
-    ap.add_argument("--version", dest="ver", help="версия пака(ов)")
-    ap.add_argument("--tag", help="тег релиза (по умолчанию hd-<версия>)")
-    a = ap.parse_args()
-    packs = load_packs()
-
-    if a.update:
-        game = a.update
-        files = [os.path.abspath(p) for p in a.args]
-        ver = a.ver
-        if not ver and files:
-            m = NAME_RE.match(os.path.basename(files[0]))
-            if not m or m.group("game") != game:
-                sys.exit(f"{files[0]}: имя не kdrport-hd-{game}-<версия>.tar.zst, укажите --version")
-            ver = m.group("ver")
-        if not ver and a.tag:
-            ver = a.tag.removeprefix("hd-")
-        if not ver:
-            sys.exit("укажите --version, --tag или файл пака")
-        files = sorted(files, key=part_number) if files else dist_files(game, ver)
-        if not files:
-            sys.exit(f"нет архива kdrport-hd-{game}-{ver}.tar.zst в {DIST}")
-        for p in files:
-            if not os.path.isfile(p):
-                sys.exit(f"нет файла {p}")
-        packs[game] = make_entry(game, ver, a.tag or f"hd-{ver}", files)
-    else:
-        ver = a.ver or (a.args[0] if a.args else "2026.11")
-        tag = a.tag or (a.args[1] if len(a.args) > 1 else f"hd-{ver}")
-        for game in GAMES:
-            files = dist_files(game, ver)
-            if files:
-                packs[game] = make_entry(game, ver, tag, files)
-            elif game in packs:
-                print(f"{game}: нет в dist/ для {ver}, запись сохранена ({packs[game]['version']})", file=sys.stderr)
-            else:
-                print(f"{game}: нет в dist/ для {ver}, пропущен", file=sys.stderr)
-    write(packs)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('version')
+    parser.add_argument('--tag')
+    args = parser.parse_args()
+    tag = args.tag or 'hd-' + args.version
+    if not re.fullmatch(r'\d+(\.\d+)+', args.version) or not re.fullmatch(r'[\w.-]+', tag):
+        parser.error('Invalid version or tag')
+    roots = {g: Path(os.environ['SRC_' + g]) / g for g in GAMES}
+    dist = ROOT / 'dist'
+    dist.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dist) as temp:
+        catalog, maps = build(roots, args.version, tag, Path(temp))
+        for path in Path(temp).iterdir():
+            path.replace(dist / path.name)
+    (ROOT / 'manifests').mkdir(exist_ok=True)
+    for game, data in maps.items():
+        (ROOT / 'manifests' / (game + '.tsv')).write_bytes(data)
+    (ROOT / 'packs.json').write_text(json.dumps(catalog, indent=2) + '\n')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
