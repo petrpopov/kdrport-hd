@@ -45,3 +45,14 @@ class Layers(unittest.TestCase):
             next((installed['vz'] / 'objects').iterdir()).write_bytes(b'corrupt')
             with self.assertRaises(ValueError):
                 collect(installed)
+
+    def test_bind_release_rejects_stale_asset(self):
+        from bind_release import bind
+        part = dict(file='layer', size=5, sha256='a' * 64)
+        catalog = dict(packs=[dict(layers=[part])])
+        asset = dict(name='layer', id=123, size=5, state='uploaded', digest='sha256:' + 'b' * 64)
+        with self.assertRaises(ValueError):
+            bind(catalog, [asset])
+        asset['digest'] = 'sha256:' + part['sha256']
+        bind(catalog, [asset])
+        self.assertEqual(part['url'], 'https://api.github.com/repos/petrpopov/kdrport-hd/releases/assets/123')
